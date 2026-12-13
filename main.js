@@ -255,12 +255,37 @@ const frostPatterns={"Frost Combo":[.7,1.45,2.2],"Glacial Slam":[1.35],"Frozen S
 const frostShots=[];
 function frostShot(wave){const g=new T.Mesh(wave?new T.TorusGeometry(1,.12,8,24,Math.PI):new T.OctahedronGeometry(.32),new T.MeshBasicMaterial({color:0x9eeaff}));g.position.copy(boss.position).add(new T.Vector3(0,.8,0));const dir=player.position.clone().sub(boss.position);dir.y=0;dir.normalize();g.rotation.y=Math.atan2(dir.x,dir.z);scene.add(g);frostShots.push({g,dir,life:3,speed:wave?10:13,r:wave?1.3:.55});}
 function updateFrostShots(dt){for(let i=frostShots.length-1;i>=0;i--){const p=frostShots[i];p.life-=dt;p.g.position.addScaledVector(p.dir,p.speed*dt);if(Math.hypot(player.position.x-p.g.position.x,player.position.z-p.g.position.z)<p.r){fantasyHit(p.g.position.x,p.g.position.z,p.r,22);p.life=0;}if(p.life<=0||bossDefeated){scene.remove(p.g);p.g.geometry.dispose();p.g.material.dispose();frostShots.splice(i,1);}}}
+// Bounded movement states, independent of attack animation timing.
+let frostAI={state:'recover',left:1.2,side:1};
+const frostRanged=['Frozen Crescent','Ice Eruption','Crystal Barrage'];
+function frostState(state,left){frostAI={state,left,side:Math.random()<.5?-1:1};}
+function frostChoose(d){
+ if(d>24){frostState('approach',1.6);return;}
+ const r=Math.random();
+ if(d>5&&r<.40){frostState('approach',1.2+Math.random()*.6);return;}
+ if(r>.86){frostState(d<4?'retreat':'strafe',.65+Math.random()*.6);return;}
+ const ranged=d>3.5||(d>2&&Math.random()<.4);
+ const pool=(ranged?frostRanged:Object.keys(frostPatterns).filter(n=>!frostRanged.includes(n))).filter(n=>n!==frostLast);
+ const name=pool[Math.floor(Math.random()*pool.length)];frostLast=name;
+ frostMove={name,t:0,index:0,beats:frostPatterns[name],target:player.position.clone(),angle:boss.rotation.y};
+ bossPlay('Idle test');cue(220,.18);
+ if(name==='Ice Eruption'){const g=groundMark(2.8);g.position.set(player.position.x,.025,player.position.z);scene.add(g);frostMove.mark=g;}
+}
 function frostCombat(dt){updateFrostShots(dt);
  const dx=player.position.x-boss.position.x,dz=player.position.z-boss.position.z,d=Math.hypot(dx,dz);
- if(!frostMove){if(d>.01){const a=Math.atan2(dx,dz);boss.rotation.y+=Math.atan2(Math.sin(a-boss.rotation.y),Math.cos(a-boss.rotation.y))*Math.min(1,dt*7);}
- const ranged=['Frozen Crescent','Ice Eruption','Crystal Barrage'];
- if(bossCooldown<=0&&d<24){const pool=(d>5?ranged:Object.keys(frostPatterns).filter(n=>!ranged.includes(n))).filter(n=>n!==frostLast);const name=pool[Math.floor(Math.random()*pool.length)];frostLast=name;frostMove={name,t:0,index:0,beats:frostPatterns[name],target:player.position.clone()};bossPlay('Idle test');cue(220,.18);if(name==='Ice Eruption'){const g=groundMark(2.8);g.position.set(player.position.x,.025,player.position.z);scene.add(g);frostMove.mark=g;}return;}
- if(d>3.2){bossPlay('Heavy run v3');const step=Math.min(d-3.2,dt*6.8);boss.position.x+=dx/d*step;boss.position.z+=dz/d*step;}else bossPlay('Idle test');return;}
+ if(!frostMove){
+ if(d>.01){const a=Math.atan2(dx,dz);boss.rotation.y+=Math.atan2(Math.sin(a-boss.rotation.y),Math.cos(a-boss.rotation.y))*Math.min(1,dt*7);}
+ frostAI.left-=dt;
+ if(frostAI.left<=0||(frostAI.state==='approach'&&d<=3.1)){
+ if(frostAI.state==='approach'||frostAI.state==='strafe'||frostAI.state==='retreat'){frostState('recover',.45+Math.random()*.45);bossPlay('Idle test');return;}
+ if(bossCooldown>0){bossPlay('Idle test');return;}
+ frostChoose(d);return;
+ }
+ let x=0,z=0,speed=0;
+ if(d>.01){if(frostAI.state==='approach'){x=dx/d;z=dz/d;speed=Math.min(6.8,Math.max(0,d-3.1)/dt);}else if(frostAI.state==='strafe'){x=dz/d*frostAI.side;z=-dx/d*frostAI.side;speed=2.4;}else if(frostAI.state==='retreat'){x=-dx/d;z=-dz/d;speed=2.4;}}
+ bossPlay(speed>3?'Heavy run v3':speed>0?'Heavy walk v2':'Idle test');
+ boss.position.x=T.MathUtils.clamp(boss.position.x+x*speed*dt,-FIELD_LIMIT,FIELD_LIMIT);boss.position.z=T.MathUtils.clamp(boss.position.z+z*speed*dt,-FIELD_LIMIT,FIELD_LIMIT);return;
+ }
  const m=frostMove,prev=m.t;m.t+=dt;const beat=m.beats[Math.min(m.index,m.beats.length-1)],u=T.MathUtils.clamp((m.t-beat+.55)/.9,0,1),pose=Math.sin(Math.PI*u);
  if(swordArm){swordRestore.set(swordArm,swordArm.quaternion.clone());swordArm.rotateX(-1.4*pose);swordArm.rotateZ((m.index%2?1:-1)*.95*pose);}
  if(swordFore){swordRestore.set(swordFore,swordFore.quaternion.clone());swordFore.rotateX(-.65*pose);}
@@ -268,7 +293,7 @@ function frostCombat(dt){updateFrostShots(dt);
  if(m.name==='Titan Leap')boss.position.y=2.1*Math.sin(Math.PI*T.MathUtils.clamp(m.t/1.4,0,1));
  if(m.name==='Frost Dash'&&d>2.5&&m.t<.85){const step=Math.min(d-2.5,dt*8);boss.position.x+=dx/d*step;boss.position.z+=dz/d*step;}
  if(m.index<m.beats.length&&prev<beat&&m.t>=beat){if(m.name==='Frozen Crescent'||m.name==='Crystal Barrage')frostShot(m.name==='Frozen Crescent');else if(m.name==='Ice Eruption'){fantasyHit(m.target.x,m.target.z,2.8,30);if(m.mark){scene.remove(m.mark);m.mark.children.forEach(c=>c.material.dispose());m.mark=null;}}else fantasyHit(boss.position.x,boss.position.z,3.5, m.name==='Glacial Slam'?35:22);cue(110,.15);m.index++;}
- if(m.t>m.beats[m.beats.length-1]+.65){boss.position.y=0;frostMove=null;bossPlay('Idle test');bossCooldown=.8;}
+ if(m.t>m.beats[m.beats.length-1]+.65){boss.position.y=0;frostMove=null;bossPlay('Idle test');bossCooldown=.8;frostState('recover',.8+Math.random()*.55);}
 }
 function updateBoss(dt){updateFire(dt);if(!bossMixer)return;if(debugPaused){bossMixer.update(dt);return;}hp.hidden=false;if(bossDefeated){updateFrostShots(dt);if(frostMove?.mark){scene.remove(frostMove.mark);frostMove.mark.children.forEach(c=>c.material.dispose());frostMove.mark=null;}return;}if(!phaseTwo&&bossHP<=2000){if(!finalAwakened){finalAwakened=true;cue(55,.8);fireBurst(boss.position.x,boss.position.z,4);}for(let j=0;j<2;j++)fireTrail(boss.position.clone().add(new T.Vector3((Math.random()-.5)*2,Math.random()*3,(Math.random()-.5)*2)),1.7);}hitGrace=Math.max(0,hitGrace-dt);hitFlash=Math.max(0,hitFlash-dt);hp.style.borderColor=hitFlash?'#fff':'#a78a75';for(const [b,q] of swordRestore)b.quaternion.copy(q);swordRestore.clear();bossMixer.update(dt);bossCooldown=Math.max(0,bossCooldown-dt);reactionCooldown=Math.max(0,reactionCooldown-dt);for(let i=effects.length-1;i>=0;i--){const e=effects[i];e.t+=dt;const k=Math.min(1,e.t/.55);e.g.scale.setScalar(.3+e.r*k);e.g.children.forEach(m=>m.material.opacity=(1-k)*.65);if(k===1){scene.remove(e.g);e.g.children.forEach(m=>m.material.dispose());effects.splice(i,1);}}
 if(phaseTwo){frostCombat(dt);return;}
