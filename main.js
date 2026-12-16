@@ -494,9 +494,9 @@ function nineFrame(m,dt,turn){
  for(let i=0;i<nineBlades.length;i++){
   const b=nineBlades[i];if(b.done)continue;
   if(!b.dir){const a=(i-4)*.22;const offset=new T.Vector3(Math.sin(a)*6,5.4+Math.cos(a)*2,0).applyAxisAngle(new T.Vector3(0,1,0),boss.rotation.y);b.g.position.copy(boss.position).add(offset);b.g.rotation.set(-Math.PI/2,boss.rotation.y,0);
-   if(m.released&&m.t>=10.45+i*.8){b.dir=player.position.clone().add(new T.Vector3(0,1,0)).sub(b.g.position).normalize();b.g.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),b.dir);b.life=12;cue(240,.1);}
+   if(m.released&&m.t>=10.45+i*.4){b.dir=player.position.clone().add(new T.Vector3(0,1,0)).sub(b.g.position).normalize();b.g.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),b.dir);b.life=12;cue(240,.1);}
   }
-  if(b.dir){const start=b.g.position.clone(),step=dt*18;b.g.position.addScaledVector(b.dir,step);b.life-=dt;const aim=player.position.clone().add(new T.Vector3(0,1,0));const q=start.addScaledVector(b.dir,T.MathUtils.clamp(aim.clone().sub(start).dot(b.dir),0,step));if(q.distanceTo(aim)<.85){applyPlayerHit(22);if(dead)return;b.life=0;}if(b.life<=0||b.g.position.y<-.5){scene.remove(b.g);b.done=true;continue;}}
+  if(b.dir){const start=b.g.position.clone(),step=dt*36;b.g.position.addScaledVector(b.dir,step);b.life-=dt;const aim=player.position.clone().add(new T.Vector3(0,1,0));const q=start.addScaledVector(b.dir,T.MathUtils.clamp(aim.clone().sub(start).dot(b.dir),0,step));if(q.distanceTo(aim)<.85){applyPlayerHit(22);if(dead)return;b.life=0;}if(b.life<=0||b.g.position.y<-.5){scene.remove(b.g);b.done=true;continue;}}
   b.trail+=dt;if(b.trail>.065){b.trail=0;fireTrail(b.g.position,.95);fireTrail(b.g.position.clone().add(new T.Vector3(0,0,.6).applyQuaternion(b.g.quaternion)),.65);}
  }
  if(m.released&&nineBlades.length===9&&nineBlades.every(b=>b.done)){clearNine();A.action=null;A.wait=.8;nineCooldown=24;bossPlay('Idle test');}
