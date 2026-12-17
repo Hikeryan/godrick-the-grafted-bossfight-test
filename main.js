@@ -550,22 +550,22 @@ async function initNewMagic(){
  const root=new T.Group(); const model=asset?.scene||new T.Mesh(meteorGeo,meteorMat);
  const remove=[];model.traverse(o=>{if(o.isLight||o.isCamera)remove.push(o);});remove.forEach(o=>o.removeFromParent());
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3());model.position.sub(bounds.getCenter(new T.Vector3()));root.add(model);root.scale.setScalar(2/Math.max(size.x,size.y,size.z,.01));
- const ringGeo=new T.RingGeometry(1.7,1.85,48),ringMat=new T.MeshBasicMaterial({color:0xff3210,side:T.DoubleSide,transparent:true,opacity:.8});
- for(let i=0;i<12;i++){const rock=root.clone(true),mark=new T.Mesh(ringGeo,ringMat);mark.rotation.x=-Math.PI/2;stormPool.push({rock,mark});}
+ 
+ for(let i=0;i<12;i++){const rock=root.clone(true);stormPool.push({rock});}
  const group=new T.Group();const shape=new T.Shape();shape.moveTo(-3,0);shape.quadraticCurveTo(0,2.4,3,0);shape.quadraticCurveTo(0,1.15,-3,0);
  const geo=new T.ShapeGeometry(shape,32);const edge=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xe6e1ed,side:T.DoubleSide}));group.add(edge);const core=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x100b19,side:T.DoubleSide}));core.scale.set(.93,.76,1);core.position.z=.015;group.add(core);const back=core.clone();back.position.z=-.015;group.add(back);
- const flameGeo=new T.ConeGeometry(.18,.8,5);const flameMat=new T.MeshBasicMaterial({color:0x17101e});for(let i=0;i<19;i++){const f=new T.Mesh(flameGeo,flameMat);const x=(i-9)/3;f.position.set(x,1.2*(1-x*x/9),0);f.rotation.z=(i-9)*.045;group.add(f);}crescentPool.push(group);
- const warm=[stormPool[0].rock,stormPool[0].mark,group];for(const g of warm){g.position.set(0,2,8);scene.add(g);}try{await renderer.compileAsync(scene,camera);renderer.render(scene,camera);}finally{for(const g of warm)scene.remove(g);}
+ const flameGeo=new T.ConeGeometry(.18,.8,5);const flameMat=new T.MeshBasicMaterial({color:0x17101e});for(let i=0;i<19;i++){const f=new T.Mesh(flameGeo,flameMat);const x=(i-9)/3;f.position.set(x,1.2*(1-x*x/9),0);f.rotation.z=(i-9)*.045;group.add(f);}group.scale.set(2,1.5,1);crescentPool.push(group);
+ const warm=[stormPool[0].rock,group];for(const g of warm){g.position.set(0,2,8);scene.add(g);}try{await renderer.compileAsync(scene,camera);renderer.render(scene,camera);}finally{for(const g of warm)scene.remove(g);}
 }
-function clearNewMagic(){for(const p of stormPool){scene.remove(p.rock,p.mark);}for(const g of crescentPool)scene.remove(g);}
+function clearNewMagic(){for(const p of stormPool){scene.remove(p.rock);}for(const g of crescentPool)scene.remove(g);}
 function startNewMagic(A,kind){clearNewMagic();A.reason=kind==='storm'?'Meteor Storm':'Black Flame Crescent';bossPlay(kind==='storm'?'NineCast':'FrostSwing2',true);bossAction.setEffectiveTimeScale(bossAction.getClip().duration/(kind==='storm'?2:1.8));bossTimer=0;A.action={kind,t:0,next:0,shots:[],fired:false};if(kind==='storm')stormCooldown=22;else crescentCooldown=16;}
 function newMagicFrame(m,dt,turn){const A=adaptive;if(m.kind==='storm'){
- if(m.t<1)turn();while(m.next<12&&m.t>=1+m.next*5/12){const i=m.next++,p=stormPool[i],a=i*2.399,r=i%3===0?0:2.8;const x=T.MathUtils.clamp(player.position.x+Math.cos(a)*r,-FIELD_LIMIT,FIELD_LIMIT),z=T.MathUtils.clamp(player.position.z+Math.sin(a)*r,-FIELD_LIMIT,FIELD_LIMIT);p.mark.position.set(x,.045,z);p.rock.position.set(x,18,z);scene.add(p.mark,p.rock);m.shots.push({p,x,z,start:m.t,trail:0,done:false});}
- for(const q of m.shots){if(q.done)continue;const u=Math.min(1,(m.t-q.start)/1.25);q.p.rock.position.y=.65+17.35*(1-u*u);q.p.rock.rotation.x+=dt*2;q.trail+=dt;if(q.trail>.09){q.trail=0;fireTrail(q.p.rock.position,1.2);}if(u>=1){q.done=true;scene.remove(q.p.rock,q.p.mark);fantasyHit(q.x,q.z,1.85,30);if(dead)return;for(let i=0;i<5;i++)fireTrail(q.p.rock.position,1.5);}}
+ if(m.t<1)turn();while(m.next<12&&m.t>=1+m.next*5/12){const i=m.next++,p=stormPool[i],a=i*2.399,r=i%3===0?0:2.8;const x=T.MathUtils.clamp(player.position.x+Math.cos(a)*r,-FIELD_LIMIT,FIELD_LIMIT),z=T.MathUtils.clamp(player.position.z+Math.sin(a)*r,-FIELD_LIMIT,FIELD_LIMIT);p.rock.position.set(x,18,z);scene.add(p.rock);m.shots.push({p,x,z,start:m.t,trail:0,done:false});}
+ for(const q of m.shots){if(q.done)continue;const u=Math.min(1,(m.t-q.start)/1.25);q.p.rock.position.y=.65+17.35*(1-u*u);q.p.rock.rotation.x+=dt*2;q.trail+=dt;if(q.trail>.09){q.trail=0;fireTrail(q.p.rock.position,1.2);}if(u>=1){q.done=true;scene.remove(q.p.rock);fantasyHit(q.x,q.z,1.85,30);if(dead)return;for(let i=0;i<5;i++)fireTrail(q.p.rock.position,1.5);}}
  if(m.next===12&&m.shots.every(q=>q.done)){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}return;
- }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=boss.rotation.y;m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=.35;g.rotation.y=m.angle;scene.add(g);m.life=2.5;}
- const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*15;g.position.addScaledVector(m.dir,step);m.life-=dt;for(let i=3;i<g.children.length;i++)g.children[i].scale.y=.8+.3*Math.sin(m.t*20+i);
- if(!m.hit&&Math.abs(side)<3.1&&along>=-.65&&along<=step+.65&&player.position.y<1.5){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
+ }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=Math.atan2(player.position.x-boss.position.x,player.position.z-boss.position.z);m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=1.0;g.rotation.set(0,m.angle,0);scene.add(g);m.life=2.5;}
+ const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*30;g.position.addScaledVector(m.dir,step);m.life-=dt;for(let i=3;i<g.children.length;i++)g.children[i].scale.y=.8+.3*Math.sin(m.t*20+i);
+ if(!m.hit&&Math.abs(side)<6.2&&along>=-.65&&along<=step+.65&&player.position.y<3.2){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
 }
 
 let magicTestRequest=null;
