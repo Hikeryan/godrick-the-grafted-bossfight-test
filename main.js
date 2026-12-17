@@ -563,9 +563,10 @@ function newMagicFrame(m,dt,turn){const A=adaptive;if(m.kind==='storm'){
  if(m.t<1)turn();while(m.next<12&&m.t>=1+m.next*5/12){const i=m.next++,p=stormPool[i],a=i*2.399,r=i%3===0?0:2.8;const x=T.MathUtils.clamp(player.position.x+Math.cos(a)*r,-FIELD_LIMIT,FIELD_LIMIT),z=T.MathUtils.clamp(player.position.z+Math.sin(a)*r,-FIELD_LIMIT,FIELD_LIMIT);p.rock.position.set(x,18,z);scene.add(p.rock);m.shots.push({p,x,z,start:m.t,trail:0,done:false});}
  for(const q of m.shots){if(q.done)continue;const u=Math.min(1,(m.t-q.start)/1.25);q.p.rock.position.y=.65+17.35*(1-u*u);q.p.rock.rotation.x+=dt*2;q.trail+=dt;if(q.trail>.09){q.trail=0;fireTrail(q.p.rock.position,1.2);}if(u>=1){q.done=true;scene.remove(q.p.rock);fantasyHit(q.x,q.z,1.85,30);if(dead)return;for(let i=0;i<5;i++)fireTrail(q.p.rock.position,1.5);}}
  if(m.next===12&&m.shots.every(q=>q.done)){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}return;
- }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=Math.atan2(player.position.x-boss.position.x,player.position.z-boss.position.z);m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=1.0;g.rotation.set(0,m.angle,0);scene.add(g);m.life=2.5;}
+ }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=Math.atan2(player.position.x-boss.position.x,player.position.z-boss.position.z);m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=1.0;g.rotation.set(Math.PI/2,m.angle,0,'YXZ');scene.add(g);m.life=2.5;}
  const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*30;g.position.addScaledVector(m.dir,step);m.life-=dt;for(let i=3;i<g.children.length;i++)g.children[i].scale.y=.8+.3*Math.sin(m.t*20+i);
- if(!m.hit&&Math.abs(side)<6.2&&along>=-.65&&along<=step+.65&&player.position.y<3.2){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
+ const curve=1-Math.min(1,side*side/36),front=1.8*curve,back=.8625*curve;
+ if(!m.hit&&Math.abs(side)<6.2&&along>=back-.65&&along<=step+front+.65&&player.position.y<2.0){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
 }
 
 let magicTestRequest=null;
