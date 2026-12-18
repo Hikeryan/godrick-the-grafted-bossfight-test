@@ -509,7 +509,7 @@ function buildAura(){
    add(b,r*Math.cos(a),-.14,r*Math.sin(a),big?.94:.63,n==='head'?.48:.72);
   }
  });
- for(let i=0;i<15;i++)add(flameSword,0,.42+i*.185,0,.43,.36);
+ for(let i=0;i<15;i++)add(flameSword,0,.42+i*.185,0,1.29,.19);
  const geo=new T.BufferGeometry(),pos=new T.BufferAttribute(new Float32Array(anchors.length*12),3);
  pos.setUsage(T.DynamicDrawUsage);geo.setAttribute('position',pos);geo.setIndex(index);
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setAttribute('params',new T.Float32BufferAttribute(params,3));
