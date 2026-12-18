@@ -756,7 +756,15 @@ function newMagicFrame(m,dt,turn){const A=adaptive;if(m.kind==='storm'){
  }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=Math.atan2(player.position.x-boss.position.x,player.position.z-boss.position.z);m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=1.0;g.rotation.set(Math.PI/2,m.angle,0,'YXZ');scene.add(g);m.life=2.5;}
  const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*30;g.position.addScaledVector(m.dir,step);m.life-=dt;g.children[0].material.uniforms.age.value=m.t;
  const curve=1-Math.min(1,side*side/36),front=1.8*curve,back=.8625*curve;
- if(!m.hit&&Math.abs(side)<6.2&&along>=back-.65&&along<=step+front+.65&&player.position.y<2.0){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
+ if(!m.hit&&Math.abs(side)<6.2&&along>=back-.65&&along<=step+front+.65&&player.position.y<2.0){m.hit=true;
+  const before=playerHP;
+  applyPlayerHit(65);
+  if(dead)return;
+  if(playerHP<before&&actions.Knockdown&&actions.GetUp){
+   kickDX=m.dir.x;kickDZ=m.dir.z;kickSlide=.35;
+   beginPhysicalKnockdown();
+  }
+ }if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
 }
 
 let magicTestRequest=null;
