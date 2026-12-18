@@ -692,9 +692,59 @@ async function initNewMagic(){
  model.updateMatrixWorld(true);const bounds=new T.Box3().setFromObject(model),size=bounds.getSize(new T.Vector3());model.position.sub(bounds.getCenter(new T.Vector3()));root.add(model);root.scale.setScalar(2/Math.max(size.x,size.y,size.z,.01));
  
  for(let i=0;i<STORM_POOL_SIZE;i++){const rock=root.clone(true);stormPool.push({rock,inUse:false});}
- const group=new T.Group();const shape=new T.Shape();shape.moveTo(-3,0);shape.quadraticCurveTo(0,2.4,3,0);shape.quadraticCurveTo(0,1.15,-3,0);
- const geo=new T.ShapeGeometry(shape,32);const edge=new T.Mesh(geo,new T.MeshBasicMaterial({color:0xe6e1ed,side:T.DoubleSide}));group.add(edge);const core=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x100b19,side:T.DoubleSide}));core.scale.set(.93,.76,1);core.position.z=.015;group.add(core);const back=core.clone();back.position.z=-.015;group.add(back);
- const flameGeo=new T.ConeGeometry(.18,.8,5);const flameMat=new T.MeshBasicMaterial({color:0x17101e});for(let i=0;i<19;i++){const f=new T.Mesh(flameGeo,flameMat);const x=(i-9)/3;f.position.set(x,1.2*(1-x*x/9),0);f.rotation.z=(i-9)*.045;group.add(f);}group.scale.set(2,1.5,1);crescentPool.push(group);
+ const group=new T.Group();
+ // Local +Y travels forward, local -Z rises after the launch rotation.
+ const pos=[],uv=[],idx=[];
+ for(let layer=0;layer<3;layer++){
+  for(let i=0;i<=64;i++){
+   const x=i/32-1,curve=1-x*x,base=pos.length/3;
+   for(let j=0;j<2;j++){
+    const h=Math.sqrt(curve);
+    pos.push(6*x,(1.8-.46*layer)*curve-j*h*[.42,1.35,2.5][layer],
+      h*(.16-j*[1.65,2.2,.28][layer]));
+    uv.push(i/64,j);
+   }
+   if(i<64)idx.push(base,base+1,base+2,base+2,base+1,base+3);
+  }
+ }
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);
+ const mat=new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,forceSinglePass:true,
+  uniforms:{age:{value:0}},
+  vertexShader:`
+   varying vec2 v; varying float seed;
+   void main(){v=uv;seed=position.y*.83;
+    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
+  `,
+  fragmentShader:`
+   varying vec2 v;varying float seed;uniform float age;
+   float hash(vec2 p){
+    vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+    q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);
+   }
+   float noise(vec2 p){
+    vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);
+    return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),
+               mix(hash(a+vec2(0,1)),hash(a+vec2(1,1)),b.x),b.y);
+   }
+   void main(){
+    float y=v.y,t=age*4.8;
+    vec2 p=vec2(v.x*27.+seed*3.,y*3.-t);
+    p.x+=y*(1.6*sin(v.x*44.+t*1.3)+2.8*(noise(p*.76)-.5));
+    float f=.62*noise(p)+.28*noise(p*2.21)+.10*noise(p*5.03);
+    float d=.24+1.35*f-y*1.19-.27*abs(2.*v.x-1.);
+    float alpha=smoothstep(.0,.13,d)*smoothstep(.0,.045,y)*(1.-smoothstep(.76,1.,y));
+    if(alpha<.015)discard;
+    float rim=1.-smoothstep(.07,.28,d);
+    vec3 col=mix(vec3(.012,.006,.022),vec3(.76,.63,.92),rim);
+    col+=vec3(.47,.35,.6)*(1.-smoothstep(.02,.105,y));
+    gl_FragColor=vec4(col,alpha);
+   }
+  `
+ });
+ const flames=new T.Mesh(geo,mat);group.add(flames);crescentPool.push(group);
  const warm=[stormPool[0].rock,group];for(const g of warm){g.position.set(0,2,8);scene.add(g);}try{await renderer.compileAsync(scene,camera);renderer.render(scene,camera);}finally{for(const g of warm)scene.remove(g);}
 }
 function clearNewMagic(){for(const p of stormPool){scene.remove(p.rock);p.inUse=false;}for(const g of crescentPool)scene.remove(g);}
@@ -704,7 +754,7 @@ function newMagicFrame(m,dt,turn){const A=adaptive;if(m.kind==='storm'){
  for(const q of m.shots){if(q.done)continue;const u=Math.min(1,(m.t-q.start)/STORM_FALL_DURATION);q.p.rock.position.y=.65+17.35*(1-u*u);q.p.rock.rotation.x+=dt*2;q.trail+=dt;if(q.trail>.09){q.trail=0;fireTrail(q.p.rock.position,1.2);}if(u>=1){q.done=true;q.p.inUse=false;scene.remove(q.p.rock);fantasyHit(q.x,q.z,1.85,30);if(dead)return;for(let i=0;i<5;i++)fireTrail(q.p.rock.position,1.5);}}
  if(m.next===STORM_METEOR_COUNT&&m.shots.every(q=>q.done)){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}return;
  }if(m.t<1.5){turn();return;}const g=crescentPool[0];if(!m.fired){m.fired=true;m.angle=Math.atan2(player.position.x-boss.position.x,player.position.z-boss.position.z);m.dir=new T.Vector3(Math.sin(m.angle),0,Math.cos(m.angle));g.position.copy(boss.position).addScaledVector(m.dir,2);g.position.y=1.0;g.rotation.set(Math.PI/2,m.angle,0,'YXZ');scene.add(g);m.life=2.5;}
- const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*30;g.position.addScaledVector(m.dir,step);m.life-=dt;for(let i=3;i<g.children.length;i++)g.children[i].scale.y=.8+.3*Math.sin(m.t*20+i);
+ const dx=player.position.x-g.position.x,dz=player.position.z-g.position.z,along=dx*m.dir.x+dz*m.dir.z,side=dx*m.dir.z-dz*m.dir.x,step=dt*30;g.position.addScaledVector(m.dir,step);m.life-=dt;g.children[0].material.uniforms.age.value=m.t;
  const curve=1-Math.min(1,side*side/36),front=1.8*curve,back=.8625*curve;
  if(!m.hit&&Math.abs(side)<6.2&&along>=back-.65&&along<=step+front+.65&&player.position.y<2.0){m.hit=true;applyPlayerHit(65);if(dead)return;}if(m.life<=0){clearNewMagic();A.action=null;A.wait=.8;bossPlay('Idle test');}
 }
